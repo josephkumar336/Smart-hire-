@@ -8,15 +8,15 @@ from smarthire_api.db import normalize_database_url
     [
         (
             "postgresql://user:password@host.neon.tech/database?sslmode=require",
-            "postgresql+psycopg://user:password@host.neon.tech/database?sslmode=require",
+            "postgresql://user:password@host.neon.tech/database?sslmode=require",
         ),
         (
             "postgres://user:password@host.neon.tech/database?sslmode=require",
-            "postgresql+psycopg://user:password@host.neon.tech/database?sslmode=require",
+            "postgresql://user:password@host.neon.tech/database?sslmode=require",
         ),
         (
             "  psql 'postgresql://user:password@host.neon.tech/database?sslmode=require'  ",
-            "postgresql+psycopg://user:password@host.neon.tech/database?sslmode=require",
+            "postgresql://user:password@host.neon.tech/database?sslmode=require",
         ),
     ],
 )

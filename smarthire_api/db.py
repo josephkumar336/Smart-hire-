@@ -1,3 +1,4 @@
+import psycopg
 from sqlmodel import SQLModel, Session, create_engine
 
 from .config import settings
@@ -11,16 +12,24 @@ def normalize_database_url(database_url: str) -> str:
         normalized = normalized[1:-1]
 
     if normalized.startswith("postgres://"):
-        return normalized.replace("postgres://", "postgresql+psycopg://", 1)
-    if normalized.startswith("postgresql://"):
-        return normalized.replace("postgresql://", "postgresql+psycopg://", 1)
+        return normalized.replace("postgres://", "postgresql://", 1)
     return normalized
 
 
 database_url = normalize_database_url(settings.database_url)
 
-connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
-engine = create_engine(database_url, echo=False, connect_args=connect_args)
+if database_url.startswith("sqlite"):
+    engine = create_engine(
+        database_url,
+        echo=False,
+        connect_args={"check_same_thread": False},
+    )
+else:
+    engine = create_engine(
+        "postgresql+psycopg://",
+        echo=False,
+        creator=lambda: psycopg.connect(database_url),
+    )
 
 
 def init_db() -> None:
