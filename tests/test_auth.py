@@ -1,4 +1,5 @@
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from sqlmodel import SQLModel, Session, create_engine
@@ -126,3 +127,89 @@ def test_recruiter_cannot_manage_team():
             headers=auth_headers(login.json()["access_token"]),
         )
         assert forbidden.status_code == 403
+
+
+def test_recruitment_workflow_persists_matches_and_enforces_tenant_boundaries():
+    suffix = uuid4().hex[:8]
+    with client() as test_client:
+        owner = register(test_client, organization=f"Agency {suffix}", email=f"owner-{suffix}@test.com")
+        owner_headers = auth_headers(owner.json()["access_token"])
+        other = register(test_client, organization=f"Other {suffix}", email=f"other-{suffix}@test.com")
+        other_headers = auth_headers(other.json()["access_token"])
+
+        job_response = test_client.post(
+            "/jobs",
+            headers=owner_headers,
+            json={
+                "title": "Backend Engineer",
+                "department": "Engineering",
+                "required_skills": "Python, SQL",
+            },
+        )
+        assert job_response.status_code == 201
+        job = job_response.json()
+
+        candidate_response = test_client.post(
+            "/candidates",
+            headers=owner_headers,
+            json={
+                "full_name": "Taylor Candidate",
+                "email": f"candidate-{suffix}@test.com",
+                "skills": "Python",
+                "resume_text": "Experienced with SQL and databases",
+            },
+        )
+        assert candidate_response.status_code == 201
+        candidate = candidate_response.json()
+
+        application_response = test_client.post(
+            "/applications",
+            headers=owner_headers,
+            json={"job_id": job["id"], "candidate_id": candidate["id"]},
+        )
+        assert application_response.status_code == 201
+        application = application_response.json()
+        assert application["ai_score"] == 100
+        assert application["stage"] == "applied"
+
+        duplicate = test_client.post(
+            "/applications",
+            headers=owner_headers,
+            json={"job_id": job["id"], "candidate_id": candidate["id"]},
+        )
+        assert duplicate.status_code == 409
+
+        cross_tenant = test_client.post(
+            "/applications",
+            headers=other_headers,
+            json={"job_id": job["id"], "candidate_id": candidate["id"]},
+        )
+        assert cross_tenant.status_code == 403
+
+        updated = test_client.patch(
+            f"/applications/{application['id']}",
+            headers=owner_headers,
+            json={"stage": "interview"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["stage"] == "interview"
+
+        interview = test_client.post(
+            "/interviews",
+            headers=owner_headers,
+            json={
+                "application_id": application["id"],
+                "scheduled_at": "2027-01-15T10:00:00Z",
+                "interviewer_name": "Hiring Manager",
+            },
+        )
+        assert interview.status_code == 201
+        assert interview.json()["interviewer_name"] == "Hiring Manager"
+
+        dashboard = test_client.get("/dashboard", headers=owner_headers)
+        assert dashboard.status_code == 200
+        assert dashboard.json()["open_positions"] == 1
+        assert dashboard.json()["total_candidates"] == 1
+        assert dashboard.json()["active_applications"] == 1
+        assert dashboard.json()["scheduled_interviews"] == 1
+        assert dashboard.json()["stage_counts"]["interview"] == 1

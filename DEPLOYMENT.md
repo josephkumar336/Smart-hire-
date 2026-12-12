@@ -1,43 +1,53 @@
-# SmartHire Deployment Guide
+# Deployment: Vercel + Render
 
-## Recommended production architecture
+The repository includes `render.yaml` for the FastAPI service and managed PostgreSQL database, and
+`frontend/vercel.json` for client-side route fallback.
 
-- **Frontend:** Vercel or Cloudflare Pages
-- **API:** Render, Railway, Azure Container Apps, or Fly.io
-- **Database:** PostgreSQL (Neon, Supabase, or managed Azure PostgreSQL)
-- **File storage:** S3-compatible object storage for resumes and attachments
-- **Cache/jobs:** Redis for queues, email, notifications, and background AI tasks
-- **Secrets:** Platform secret manager or Azure Key Vault
+## Deploy the API and database to Render
 
-## Environment variables
+1. In Render, choose **New → Blueprint** and select this GitHub repository.
+2. Review the `smarthire-api` web service and `smarthire-db` PostgreSQL database before applying.
+3. Wait for the API deployment to finish and copy its public origin, for example
+   `https://smarthire-api.onrender.com`.
+4. In the Render API service environment, update `CORS_ORIGINS` to the final Vercel URL(s), for
+   example `https://smarthire.vercel.app`. Keep local origins only if needed for development.
+5. Render generates `JWT_SECRET`. Do not replace it with a committed value.
 
-Set these on the API service:
+The API uses the Render database connection string. PostgreSQL URLs beginning with `postgres://`
+are normalized to the psycopg SQLAlchemy driver by the API.
 
-```text
-DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DATABASE
-JWT_SECRET=<32-plus-character-random-secret>
-JWT_ALGORITHM=HS256
-ACCESS_TOKEN_MINUTES=60
-```
+## Deploy the frontend to Vercel
 
-Set the frontend API URL to the deployed API origin through `VITE_API_URL` if the frontend is
-deployed separately.
+1. Import the same GitHub repository in Vercel.
+2. Set **Root Directory** to `frontend`.
+3. Vercel detects Vite. Set the project environment variable:
 
-## Docker API deployment
+   ```text
+   VITE_API_URL=https://YOUR-API.onrender.com
+   ```
 
-Build and run locally:
+4. Deploy and copy the resulting frontend origin into Render's `CORS_ORIGINS`.
+5. Redeploy the API after changing CORS.
+
+`frontend/vercel.json` routes browser paths back to the SPA entry point.
+
+## Local PostgreSQL with Docker Compose
 
 ```powershell
 docker compose up --build
 ```
 
-For production, use PostgreSQL instead of SQLite and use a migration tool such as Alembic before
-production starts.
+This starts PostgreSQL and the API on ports 5432 and 8000. Start the frontend separately with
+`Set-Location frontend; npm ci; npm run dev`.
 
-## Recommended rollout
+## Important production follow-ups
 
-1. Deploy PostgreSQL and run migrations.
-2. Deploy the FastAPI API.
-3. Deploy the React frontend.
-4. Add custom-domain HTTPS and CORS allow-list entries.
-5. Add monitoring, audit logs, automated backups, rate limiting, and resume malware scanning.
+- Add Alembic migrations; the current startup creates missing tables but does not migrate changed
+  schemas.
+- Configure automated database backups and a retention policy.
+- Store resumes in private object storage, not in the database; add malware scanning and retention
+  controls before handling real applicant documents.
+- Add rate limiting, audit events, error monitoring, and email/calendar integrations.
+- Configure a custom domain and HTTPS, then verify the exact CORS origins.
+- Match scores are rule-based skill overlap. Treat them as reviewer assistance, not automated hiring
+  decisions; evaluate bias and validate recommendations before production use.

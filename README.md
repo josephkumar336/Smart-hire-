@@ -1,39 +1,67 @@
-# SmartHire AI
+# SmartHire
 
-SmartHire is an AI-assisted recruitment platform for agencies and hiring teams.
-This repository currently implements the project foundation and authentication module.
+SmartHire is a multi-tenant hiring workspace built with React, FastAPI, SQLModel, and PostgreSQL/SQLite.
+It supports organization sign-in, jobs, candidate profiles, applications with explainable skill-match
+scores, pipeline-stage updates, and interview scheduling.
 
-Module 1 provides organization-aware registration, login, JWT authentication,
-roles, and basic team membership management.
+## Run locally
 
-## Project structure
+### API
 
-```text
-smarthire_ai/
-  smarthire_api/       FastAPI backend
-  frontend/            React dashboard
-  tests/               Backend API tests
-  requirements.txt     Backend dependencies
-  .env.example         Environment template
-  docker-compose.yml   Local full-stack services
-```
-
-## Start the backend
-
-From the repository root:
+From the project root:
 
 ```powershell
-python -m pip install -r smarthire_ai\requirements.txt
-python -m uvicorn smarthire_api.main:app --app-dir smarthire_ai --reload
+python -m pip install -r requirements.txt
+python -m uvicorn smarthire_api.main:app --reload
 ```
 
-Open the interactive API documentation at `http://127.0.0.1:8000/docs`.
+The API and interactive OpenAPI docs are at `http://127.0.0.1:8000` and
+`http://127.0.0.1:8000/docs`. The default local database is `smarthire.db` (SQLite).
 
-## Run tests
+### Frontend
+
+In another terminal:
 
 ```powershell
-python -m pytest smarthire_ai\tests -v
+Set-Location frontend
+npm ci
+npm run dev
 ```
 
-The SQLite database is created at `smarthire_ai\smarthire.db` on startup.
+Open `http://127.0.0.1:5173`. Create an organization account to persist real data, or choose
+**Explore demo workspace** to preview the UI. Demo mode is read-only.
 
+## PostgreSQL with Docker Compose
+
+```powershell
+docker compose up --build
+```
+
+This starts the API and PostgreSQL. Run the Vite frontend separately as above; its local API default
+is `http://127.0.0.1:8000`.
+
+## Tests and production build
+
+```powershell
+python -m pytest tests -v
+Set-Location frontend
+npm ci
+npm run build
+```
+
+## API capabilities
+
+- `POST /auth/register`, `POST /auth/login`, `GET /users/me`
+- `GET|POST /jobs`
+- `GET|POST /candidates`
+- `GET|POST /applications`, `PATCH /applications/{id}`
+- `GET|POST /interviews`
+- `GET /dashboard`
+
+All hiring data is scoped to the authenticated organization. Match scores are currently a transparent,
+rule-based skill overlap prototype—not an LLM or validated hiring recommendation.
+
+## Deployment
+
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the Vercel + Render setup, environment variables, and rollout
+notes. The repository includes a Render blueprint and Vercel SPA routing configuration.

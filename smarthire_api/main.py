@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,6 +12,7 @@ from .config import settings
 from .models import (
     Application,
     Candidate,
+    CandidateStage,
     Interview,
     Job,
     MemberRole,
@@ -204,7 +206,8 @@ def calculate_match(candidate: Candidate, job: Job) -> tuple[int, str]:
     candidate_skills = {skill.strip().lower() for skill in candidate.skills.split(",") if skill.strip()}
     matches = sum(1 for skill in required if skill in candidate_skills or skill in candidate.resume_text.lower())
     score = min(100, round((matches / len(required)) * 52 + 48) if required else 72)
-    missing = sorted(required - candidate_skills)
+    resume_skills = {skill for skill in required if skill in candidate.resume_text.lower()}
+    missing = sorted(required - candidate_skills - resume_skills)
     summary = f"Matched {matches} of {len(required)} required skills." if required else "Baseline match generated."
     if missing:
         summary += f" Potential gaps: {', '.join(missing[:4])}."
@@ -236,7 +239,7 @@ def create_application(payload: ApplicationCreate, auth: Annotated[AuthContext, 
 
 
 @app.patch("/applications/{application_id}", response_model=ApplicationResponse)
-def update_application_stage(application_id: str, payload: ApplicationStageUpdate, auth: Annotated[AuthContext, Depends(get_auth_context)], session: Annotated[Session, Depends(get_session)]):
+def update_application_stage(application_id: UUID, payload: ApplicationStageUpdate, auth: Annotated[AuthContext, Depends(get_auth_context)], session: Annotated[Session, Depends(get_session)]):
     application = session.get(Application, application_id)
     if application is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
@@ -275,10 +278,14 @@ def dashboard(auth: Annotated[AuthContext, Depends(get_auth_context)], session: 
     candidates = session.exec(select(Candidate).where(Candidate.organization_id == auth.organization_id)).all()
     applications = session.exec(select(Application).where(Application.organization_id == auth.organization_id)).all()
     interviews = session.exec(select(Interview).where(Interview.organization_id == auth.organization_id)).all()
+    stage_counts = {stage.value: 0 for stage in CandidateStage}
+    for application in applications:
+        stage_counts[application.stage.value] += 1
     return {
         "open_positions": sum(job.status.value == "active" for job in jobs),
         "total_candidates": len(candidates),
         "active_applications": len(applications),
         "scheduled_interviews": len(interviews),
         "average_match": round(sum(app.ai_score for app in applications) / len(applications), 1) if applications else 0,
+        "stage_counts": stage_counts,
     }

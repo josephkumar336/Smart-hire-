@@ -19,6 +19,18 @@ FastAPI application
 PostgreSQL in production / SQLite for local development
 ```
 
+## Current MVP
+
+- FastAPI endpoints provide organization-scoped jobs, candidates, applications, interviews, and
+  dashboard summaries alongside JWT authentication.
+- SQLModel uses SQLite locally and PostgreSQL in deployed environments.
+- Candidate match scores currently use required-skill overlap against entered skills and resume text.
+  The score is a transparent prototype, not an AI model or an automated hiring decision.
+- The React dashboard supports creating jobs and candidates, creating applications, updating
+  application stages, and scheduling interviews.
+- Resume upload/parsing, semantic embeddings, messaging, and calendar-provider integrations remain
+  future work.
+
 ## Development order
 
 1. Project setup and authentication
