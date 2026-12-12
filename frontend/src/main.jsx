@@ -85,6 +85,7 @@ function Icon({ name, size = 20 }) {
     bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
     plus: <><path d="M12 5v14M5 12h14"/></>,
     arrow: <><path d="M5 12h14M13 6l6 6-6 6"/></>,
+    logout: <><path d="M10 17l5-5-5-5M15 12H3M21 19V5a2 2 0 0 0-2-2h-4"/></>,
     more: <><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></>,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
@@ -537,6 +538,7 @@ function Dashboard({ token, onLogout }) {
         <nav>
           <p className="nav-label">WORKSPACE</p>
           {navItems.map(([id,label,icon]) => <button key={id} className={page===id?"nav-item active":"nav-item"} onClick={()=>setPage(id)}><Icon name={icon} size={19}/><span>{label}</span>{id==="messages"&&<b>3</b>}</button>)}
+          <button className="nav-item mobile-logout" onClick={onLogout} aria-label="Sign out"><Icon name="logout" size={19}/><span>Sign out</span></button>
         </nav>
         <div className="side-footer">
           <button className="org-switch"><div className="org-logo">A</div><div><strong>Acme Corp.</strong><span>Enterprise</span></div><span className="switch-dots">•••</span></button>
