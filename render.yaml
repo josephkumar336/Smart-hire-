@@ -2,20 +2,12 @@ services:
   - type: web
     name: smarthire-api
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: smarthire-db
-          property: connectionString
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGINS
-        value: https://YOUR-APP.vercel.app
-
-databases:
-  - name: smarthire-db
-    plan: basic-256mb
-    databaseName: smarthire
-    user: smarthire
+        value: http://localhost:5173
